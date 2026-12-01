@@ -18,12 +18,19 @@ export default function MemberProfilePage() {
 	const [periodInSchoolFrom, setPeriodInSchoolFrom] = useState(currentYear);
 	const [periodInSchoolTo, setPeriodInSchoolTo] = useState(currentYear);
 	const [existingImages, setExistingImages] = useState([]);
-	const [image, setImage] = useState([]);        
+	const [image, setImage] = useState([]);
+	const [imagePreviews, setImagePreviews] = useState([]);
 
     const navigate = useNavigate();
 
     const token = localStorage.getItem("token");
     const user = JSON.parse(localStorage.getItem("user") || "null");
+
+    useEffect(() => {
+        const previews = image.map((file) => URL.createObjectURL(file));
+        setImagePreviews(previews);
+        return () => previews.forEach((preview) => URL.revokeObjectURL(preview));
+    }, [image]);
 
     useEffect(() => {
         if (user?.memberId) {
@@ -49,7 +56,7 @@ export default function MemberProfilePage() {
             setEmail(res.data.email || "");
             setPeriodInSchoolFrom(res.data.periodInSchoolFrom || "");
             setPeriodInSchoolTo(res.data.periodInSchoolTo || "");
-            setExistingImages(res.data.image || []);
+            setExistingImages(Array.isArray(res.data.image) ? res.data.image : []);
         }
         } catch (err) {
         toast.error(err.response?.data?.message || "Invalid Member ID");
@@ -59,36 +66,34 @@ export default function MemberProfilePage() {
     };
 
     const updateProduct = async () => {
-        let uploadedNewImages = [];
-
-        // Upload new images if selected
-        if (image.length > 0) {
-        const uploadPromises = image.map((img) => mediaUpload(img));
-        uploadedNewImages = await Promise.all(uploadPromises);
-        }
-
-        const updatedMember = {
-            address: address
-                ? address.split(",").map(n => n.trim()).filter(Boolean)  // remove empty strings
-                : undefined,
-            periodInSchoolFrom,
-            periodInSchoolTo,	
-            image: [...existingImages, ...uploadedNewImages].length > 0
-                ? [...existingImages, ...uploadedNewImages]
-                : [],
-            mobile: mobile || undefined,
-            phone: phone || undefined,
-            email: email?.trim() || undefined,
-        };            
-        
         try {
+            if (periodInSchoolFrom && periodInSchoolTo && Number(periodInSchoolFrom) > Number(periodInSchoolTo)) {
+                toast.error("School period end year must be after the start year");
+                return false;
+            }
+            const uploadedNewImages = await Promise.all(image.map((img) => mediaUpload(img)));
+            const updatedMember = {
+                address: address ? address.split(",").map((value) => value.trim()).filter(Boolean) : [],
+                periodInSchoolFrom: periodInSchoolFrom || undefined,
+                periodInSchoolTo: periodInSchoolTo || undefined,
+                image: [...existingImages, ...uploadedNewImages],
+                mobile: mobile.trim() || undefined,
+                phone: phone.trim() || undefined,
+                email: email.trim() || undefined,
+            };
             await axios.put(
                 `${import.meta.env.VITE_BACKEND_URL}/api/member/${member.memberId}`,
-                updatedMember
+                updatedMember,
+                { headers: { Authorization: `Bearer ${token}` } }
             );
+            setMember((current) => ({ ...current, ...updatedMember }));
+            setExistingImages(updatedMember.image);
+            setImage([]);
             toast.success("Member profile updated successfully");
+            return true;
         } catch (err) {
             toast.error(err.response?.data?.message || "Failed to update member profile");
+            return false;
         } finally {
             setIsUpdating(false);
         }
@@ -109,18 +114,31 @@ export default function MemberProfilePage() {
                         </p>
                     </div>
                     <div className="flex gap-4">
+                        {isEdit && <button
+                            type="button"
+                            onClick={() => {
+                                setAddress(Array.isArray(member.address) ? member.address.join(", ") : member.address || "");
+                                setMobile(member.mobile || "");
+                                setPhone(member.phone || "");
+                                setEmail(member.email || "");
+                                setPeriodInSchoolFrom(member.periodInSchoolFrom || "");
+                                setPeriodInSchoolTo(member.periodInSchoolTo || "");
+                                setExistingImages(Array.isArray(member.image) ? member.image : []);
+                                setImage([]);
+                                setIsEdit(false);
+                            }}
+                            className="w-full md:w-auto px-6 h-12 rounded-lg border border-slate-300 text-slate-600 font-semibold hover:bg-slate-100 transition"
+                        >Cancel edits</button>}
                         <button
                             disabled={isUpdating}
                             onClick={async () => {
                                 if (!isEdit){
                                     setIsEdit(true);
-                                    setIsUpdating(false);
                                     return;
                                 } else {
                                     setIsUpdating(true);
-                                    await updateProduct();
-                                    setIsUpdating(false);
-                                    setIsEdit(false);
+                                    const saved = await updateProduct();
+                                    if (saved) setIsEdit(false);
                                 }
                             }}
                             className={`w-full md:w-auto px-6 h-12 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-800 transition ${
@@ -142,6 +160,14 @@ export default function MemberProfilePage() {
                         </Link>
                     </div>
                 </div>
+
+
+                {member.applicationStatus === "pending" && (
+                    <div className="mx-4 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:mx-8">
+                        <p className="text-sm font-bold text-amber-900">Your life membership application is under review</p>
+                        <p className="mt-1 text-sm text-amber-800">We received your Rs. {Number(member.membershipFeeAmount || 1000).toLocaleString("en-LK")}/- payment slip. Payment verification is pending; the Secretary and Treasurer will contact you after review.</p>
+                    </div>
+                )}
 
 
                 {isLoading ? (
@@ -267,7 +293,7 @@ export default function MemberProfilePage() {
                                             min="1900"
                                             max={new Date().getFullYear()}
                                             value={periodInSchoolFrom}
-                                            onChange={(e) => setPeriodInSchoolFrom(Number(e.target.value))}
+                                            onChange={(e) => setPeriodInSchoolFrom(e.target.value ? Number(e.target.value) : "")}
                                             className={`w-full p-2 text-sm border rounded-lg ${
                                                 isEdit
                                                     ? "border-green-300 focus:ring-2 focus:ring-blue-500"
@@ -286,7 +312,7 @@ export default function MemberProfilePage() {
                                             min="1900"
                                             max={new Date().getFullYear()}
                                             value={periodInSchoolTo}
-                                            onChange={(e) => setPeriodInSchoolTo(Number(e.target.value))}
+                                            onChange={(e) => setPeriodInSchoolTo(e.target.value ? Number(e.target.value) : "")}
                                             className={`w-full p-2 text-sm border rounded-lg ${
                                                 isEdit
                                                     ? "border-green-300 focus:ring-2 focus:ring-blue-500"
@@ -300,7 +326,9 @@ export default function MemberProfilePage() {
                                             Invitee
                                         </label>
                                         <div className="w-full p-2 text-sm border border-gray-300 rounded-lg">
-                                            {member.invitedBy || "—"}                                            
+                                            {member.invitedByName
+                                                ? `${member.invitedByName}${member.invitedByMobile ? ` · ${member.invitedByMobile}` : ""}`
+                                                : member.invitedBy || "—"}
                                         </div>
                                     </div>																		
                                 </div>
@@ -388,7 +416,7 @@ export default function MemberProfilePage() {
                                                 className="relative rounded-md overflow-hidden"
                                             >
                                                 <img
-                                                    src={URL.createObjectURL(file)}
+                                                    src={imagePreviews[index] || ""}
                                                     alt=""
                                                     className="w-30 h-30 rounded-lg object-cover"
                                                 />

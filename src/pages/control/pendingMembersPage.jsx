@@ -157,7 +157,9 @@ export default function PendingMembersPage() {
                         </td>
                         <td className="px-3 py-2 text-center">{item.memberId}</td>
                         <td className="px-3 py-2 text-left break-words">
-                          {item.title} {item.firstName} {item.lastName}
+                          <p className="font-medium">{item.title} {item.firstName} {item.lastName}</p>
+                          <p className="text-xs font-semibold text-amber-700">{typeMap[item.requestedMemberType?.toLowerCase()] || "Pending review"}</p>
+                          <p className="text-xs text-slate-500">{item.paymentSlip ? "Slip uploaded" : "No slip"}</p>
                         </td>                      
                         <td className="px-3 py-2 text-left break-words">
                           {Array.isArray(item.address)
@@ -187,6 +189,10 @@ export default function PendingMembersPage() {
                                           image: item.image,
                                           memberType: item.memberType,
                                           memberRole: item.memberRole,
+                                          requestedMemberType: item.requestedMemberType,
+                                          applicationStatus: item.applicationStatus,
+                                          membershipFeeAmount: item.membershipFeeAmount,
+                                          paymentSlip: item.paymentSlip,
                                           
                                       },
                                       });
@@ -241,9 +247,10 @@ export default function PendingMembersPage() {
                       <p className="font-semibold">
                         {item.title} {item.firstName} {item.lastName}
                       </p>
-                      <p className="text-sm text-gray-600">
-                            {typeMap[item.memberType?.toLowerCase()]}
-                      </p>                    
+                      <p className="text-sm font-medium text-amber-700">
+                        {typeMap[item.requestedMemberType?.toLowerCase()] || typeMap[item.memberType?.toLowerCase()] || "Pending application"}
+                      </p>
+                      <p className="text-xs text-slate-500">{item.paymentSlip ? "Payment slip uploaded" : "No payment slip on file"}</p>
                       <p className="text-sm text-gray-600">{item.memberId}</p>
                       <p className="text-sm text-gray-600">{item.mobile}</p>
                     </div>
@@ -306,6 +313,12 @@ export default function PendingMembersPage() {
                   ["Email", activeRecord.email],
                   ["Address", Array.isArray(activeRecord.address) ? activeRecord.address.filter(Boolean).join(", ") : activeRecord.address || "-"],
                   ["Member Type", activeRecord.memberType],
+                  ["Requested Type", typeMap[activeRecord.requestedMemberType?.toLowerCase()] || "Not specified"],
+                  ["Application Status", activeRecord.applicationStatus || "Pending review"],
+                  ["Membership Fee", activeRecord.membershipFeeAmount ? `Rs. ${Number(activeRecord.membershipFeeAmount).toLocaleString("en-LK")}/-` : "Not recorded"],
+                  ["Invitee", activeRecord.invitedByName],
+                  ["Invitee Mobile", activeRecord.invitedByMobile],
+                  ["Payment Slip", activeRecord.paymentSlip ? "Uploaded and sent to reviewers" : "Not provided"],
                   ["Role", activeRecord.memberRole],
                   ["Status", activeRecord.isActive ? "Active" : "Inactive"],
                 ].map(([label, value]) => (
@@ -316,6 +329,16 @@ export default function PendingMembersPage() {
                 ))}
               </tbody>
             </table>
+            <button
+              type="button"
+              onClick={() => {
+                setIsModalOpen(false);
+                navigate("/control/member-approval", { state: activeRecord });
+              }}
+              className="w-full rounded-lg bg-orange-600 px-4 py-3 text-sm font-semibold text-white hover:bg-orange-700"
+            >
+              Review application
+            </button>
           </div>
         )}
       </Modal>
