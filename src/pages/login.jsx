@@ -37,15 +37,16 @@ export default function LoginPage() {
 
   // Email/Password Login
   async function handleLogin() {
-    if (!loginId && !password) {
+    if (!loginId.trim() || !password) {
       toast.error("User ID, Mobile or Email and password are required");
       return;
     }
 
     try {
+      setIsLogin(true);
       const res = await axios.post(
         `${import.meta.env.VITE_BACKEND_URL}/api/user/login`,
-        { loginId, password }
+        { loginId: loginId.trim(), password }
       );
 
       toast.success("Login Success");
@@ -55,6 +56,8 @@ export default function LoginPage() {
       navigate("/");
     } catch (error) {
       toast.error(error?.response?.data?.message || "Login failed");
+    } finally {
+      setIsLogin(false);
     }
   }
 
@@ -66,7 +69,13 @@ export default function LoginPage() {
           Login
         </h2>
 
-        <div className="flex flex-col space-y-4">
+        <form
+          className="flex flex-col space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            handleLogin();
+          }}
+        >
           <div>
             <label className="block text-sm font-semibold text-gray-700 mb-1">
               User ID / Mobile / Email
@@ -76,7 +85,8 @@ export default function LoginPage() {
               placeholder="Enter your User ID / Mobile / Email"
               value={loginId}
               onChange={(e) => setLoginId(e.target.value)}
-              autoComplete="off" 
+              autoComplete="username"
+              required
               className="w-full h-11 px-3 rounded-lg border border-gray-300 bg-white focus:outline-none focus:ring-2 focus:ring-purple-400"
             />
           </div>
@@ -90,17 +100,15 @@ export default function LoginPage() {
               placeholder="Enter your Password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              autoComplete="new-password"   // 🚀 Prevent saved password autofill
+              autoComplete="current-password"
+              required
               className="w-full h-11 px-3 rounded-lg border border-gray-300 bg-white focus:outline-none focus:ring-2 focus:ring-purple-400"
             />
           </div>
 
           <button
+            type="submit"
             disabled={isLogin}
-            onClick={async () => {
-              setIsLogin(true);
-              await handleLogin();
-            }}
             className={`w-full h-11 text-white font-semibold bg-purple-600 rounded-lg transition ${
               isLogin
                 ? "cursor-not-allowed opacity-70"
@@ -112,13 +120,14 @@ export default function LoginPage() {
 
 
           <button
+            type="button"
             onClick={googleLogin}
             className="w-full h-11 flex items-center justify-center gap-3 text-purple-700 font-semibold border border-purple-600 hover:bg-purple-700 hover:text-white active:bg-purple-800 rounded-lg transition"
           >
             <FcGoogle className="text-2xl" />
             <span>Login with Google</span>
           </button>
-        </div>
+        </form>
 
         <div className="flex justify-between items-center text-sm text-blue-700 mt-6">
           <Link to="/forget" className="hover:underline">

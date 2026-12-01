@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import axios from "axios";
@@ -7,7 +7,6 @@ import mediaUpload from "../../utils/mediaUpload";
 export default function AddCustomerBySecratary() {
 
     const navigate = useNavigate();
-	const [memberId, setMemberId] = useState("");
 	const [title, setTitle] = useState("Mr.");
 	const [firstName, setFirstName] = useState("");
 	const [lastName, setLastName] = useState("");
@@ -22,16 +21,50 @@ export default function AddCustomerBySecratary() {
 	const currentYear = new Date().getFullYear();
 	const [periodInSchoolFrom, setPeriodInSchoolFrom] = useState(currentYear);
 	const [periodInSchoolTo, setPeriodInSchoolTo] = useState(currentYear);
-	const [invitedBy, setInvitedBy] = useState("");
+	const [invitedByName, setInvitedByName] = useState("");
+	const [invitedByMobile, setInvitedByMobile] = useState("");
+	const [paymentSlip, setPaymentSlip] = useState(null);
+	const [slipPreview, setSlipPreview] = useState("");
+	const [imagePreviews, setImagePreviews] = useState([]);
 	const [isAdding, setIsAdding] = useState(false);
+
+	useEffect(() => {
+		if (!paymentSlip) {
+			setSlipPreview("");
+			return undefined;
+		}
+		const preview = URL.createObjectURL(paymentSlip);
+		setSlipPreview(preview);
+		return () => URL.revokeObjectURL(preview);
+	}, [paymentSlip]);
+
+	useEffect(() => {
+		const previews = image.map((file) => URL.createObjectURL(file));
+		setImagePreviews(previews);
+		return () => previews.forEach((preview) => URL.revokeObjectURL(preview));
+	}, [image]);
 
 	const handleAddProduct = async () => {
 		const token = localStorage.getItem("token");
-		if (!token) return toast.error("Please log in first.");
+		if (!token) {
+			toast.error("Please log in first.");
+			setIsAdding(false);
+			return;
+		}
 
 		// Required validation
 		if (!firstName || !lastName || !mobile || !memberType || !memberRole) {
 			toast.error("Please fill in first name, last name, mobile number, member type and member role");
+			setIsAdding(false);
+			return;
+		}
+		if (memberType === "life" && !paymentSlip) {
+			toast.error("Upload the payment slip to add a life member");
+			setIsAdding(false);
+			return;
+		}
+		if (periodInSchoolFrom && periodInSchoolTo && Number(periodInSchoolFrom) > Number(periodInSchoolTo)) {
+			toast.error("School period end year must be after the start year");
 			setIsAdding(false);
 			return;
 		}
@@ -43,11 +76,7 @@ export default function AddCustomerBySecratary() {
 				uploadedImages = await Promise.all(image.map(img => mediaUpload(img)));
 			}
 
-			// No default image → keep empty []
-			const finalImages = uploadedImages.length > 0 ? uploadedImages : [];
-
 			const newMember = {
-				memberId: memberId || undefined, // let backend assign if empty
 				title,
 				firstName,
 				lastName,
@@ -55,16 +84,29 @@ export default function AddCustomerBySecratary() {
 				memberRole,
 				address: address ? address.split(",").map(n => n.trim()).filter(Boolean) : [], 
 				notes: notes || "",
-				image: image.length > 0 ? await Promise.all(image.map(img => mediaUpload(img))) : [],
+				image: uploadedImages,
 				mobile,
 				phone: phone || null,
-				periodInSchoolFrom,
-				periodInSchoolTo,
-				invitedBy: invitedBy || null,
+				periodInSchoolFrom: periodInSchoolFrom ? Number(periodInSchoolFrom) : undefined,
+				periodInSchoolTo: periodInSchoolTo ? Number(periodInSchoolTo) : undefined,
+				invitedByName: invitedByName.trim() || undefined,
+				invitedByMobile: invitedByMobile.trim() || undefined,
+				requestedMemberType: memberType === "life" ? "life" : undefined,
+				membershipFeeAmount: memberType === "life" ? 1000 : undefined,
+				applicationStatus: memberType === "life" ? "approved" : undefined,
 			};
 			if (email) newMember.email = email.trim();  // only include if non-empty
 
-			await axios.post(`${import.meta.env.VITE_BACKEND_URL}/api/member`, newMember, {
+			const formData = new FormData();
+			Object.entries(newMember).forEach(([key, value]) => {
+				if (value === undefined || value === null) return;
+				if (key === "image" && Array.isArray(value)) value.forEach((url) => formData.append("image", url));
+				else if (Array.isArray(value)) formData.append(key, value.join(", "));
+				else formData.append(key, String(value));
+			});
+			if (paymentSlip) formData.append("paymentSlip", paymentSlip);
+
+			await axios.post(`${import.meta.env.VITE_BACKEND_URL}/api/member`, formData, {
 				headers: { Authorization: `Bearer ${token}` },
 			});
 
@@ -114,16 +156,7 @@ export default function AddCustomerBySecratary() {
 
 						{/* Member ID */}
 						<div className="w-full flex flex-col sm:flex-row sm:items-end gap-3">
-							<div className="w-full sm:w-1/4">
-								<label className="text-sm font-medium">Member ID</label>
-								{/* <input
-									type="text"
-									value={memberId}
-									onChange={(e) => setMemberId(e.target.value.replace(/\D/g, "").slice(0, 3))}
-									placeholder="e.g. 001"
-									className="w-full p-2 text-sm text-center border rounded-lg"
-								/> */}
-							</div>
+							<p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">Member ID will be assigned automatically after saving.</p>
 						</div>
 
 						{/* Name + Title */}
@@ -131,7 +164,7 @@ export default function AddCustomerBySecratary() {
 							<div className="w-full sm:w-[12%]">
 								<label className="text-sm font-medium">Title</label>
 								<select value={title} onChange={(e) => setTitle(e.target.value)} className="w-full p-2 border border-gray-300 rounded-lg text-sm">
-									<option>Mr.</option><option>Mrs.</option><option>Miss.</option><option>Dr.</option><option>Prof.</option>
+									<option>Mr.</option><option>Mrs.</option><option>Miss.</option><option>Ms.</option><option>Dr.</option><option>Prof.</option>
 								</select>
 							</div>
 
@@ -220,23 +253,20 @@ export default function AddCustomerBySecratary() {
 								/>
 
 							</div>		
-							<div className="w-full sm:w-[50%]">
-								<label className="block text-sm font-medium text-gray-700 mb-1">
-									Invitee
-								</label>
-								<input
-									type="text"
-									value={invitedBy}
-									onChange={(e) => setInvitedBy(e.target.value)}
-									className="w-full p-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-								/>
-							</div>																		
+			<div className="w-full sm:w-[35%]">
+				<label className="block text-sm font-medium text-gray-700 mb-1">Invitee name (optional)</label>
+				<input type="text" value={invitedByName} onChange={(e) => setInvitedByName(e.target.value)} className="w-full p-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" />
+			</div>
+			<div className="w-full sm:w-[30%]">
+				<label className="block text-sm font-medium text-gray-700 mb-1">Invitee mobile (optional)</label>
+				<input type="tel" value={invitedByMobile} onChange={(e) => setInvitedByMobile(e.target.value)} className="w-full p-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" />
+			</div>
 						</div>
 						{/* Member Type & Role */}
 						<div className="w-full flex flex-col sm:flex-row gap-3">
 							<div className="w-full sm:w-1/2">
 								<label className="text-sm font-medium">Member Type</label>
-								<select value={memberType} onChange={(e) => setMemberType(e.target.value)} className="w-full p-2 border border-gray-300 rounded-lg text-sm">
+								<select value={memberType} onChange={(e) => { setMemberType(e.target.value); if (e.target.value !== "life") setPaymentSlip(null); }} className="w-full p-2 border border-gray-300 rounded-lg text-sm">
 									<option value="ordinary">Ordinary</option>
 									<option value="life">Life</option>
 									<option value="associate">Associate</option>
@@ -261,6 +291,29 @@ export default function AddCustomerBySecratary() {
 								</select>
 							</div>
 						</div>
+						{memberType === "life" && <section className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+							<p className="text-sm font-bold text-amber-900">Life membership fee: Rs. 1,000/-</p>
+							<p className="mt-1 text-sm text-slate-700">Deposit or transfer the fee to this account, then attach the slip.</p>
+							<dl className="mt-3 grid gap-2 rounded-lg bg-white p-3 text-xs sm:grid-cols-2">
+								<div><dt className="text-slate-500">Account name</dt><dd className="font-semibold">Tholangamuwa Central PS Colombo Group</dd></div>
+								<div><dt className="text-slate-500">Account number</dt><dd className="font-semibold">174-100110013005</dd></div>
+								<div><dt className="text-slate-500">Bank</dt><dd className="font-semibold">People&apos;s Bank</dd></div>
+								<div><dt className="text-slate-500">Branch</dt><dd className="font-semibold">Nugegoda</dd></div>
+							</dl>
+							<label className="mt-4 block text-sm font-semibold text-slate-700">Deposit slip image (JPG, PNG, WebP; max 5 MB)
+								<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => {
+									const file = event.target.files?.[0];
+									if (!file) return;
+									if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+										toast.error("Choose a JPG, PNG, or WebP image up to 5 MB");
+										event.target.value = "";
+										return;
+									}
+									setPaymentSlip(file);
+								}} className="mt-2 block w-full text-sm" />
+							</label>
+							{slipPreview && paymentSlip && <div className="mt-3 flex items-center gap-3"><img src={slipPreview} alt="Selected deposit slip" className="h-20 w-28 rounded-lg object-cover" /><span className="min-w-0 flex-1 truncate text-sm text-slate-700">{paymentSlip.name}</span><button type="button" onClick={() => setPaymentSlip(null)} className="text-sm font-semibold text-rose-600">Remove</button></div>}
+						</section>}
 					</div>
 
 					{/* Right Section */}
@@ -280,8 +333,8 @@ export default function AddCustomerBySecratary() {
 									<div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
 										{image.map((file, idx) => (
 											<div key={idx} className="relative group border border-gray-300 rounded-lg">
-												<img src={URL.createObjectURL(file)} className="w-30 h-30 rounded-lg object-cover" />
-												<button onClick={() => setImage(image.filter((_, i) => i !== idx))} className="absolute top-1 right-4 bg-black text-white text-xs rounded px-1">✕</button>
+												<img src={imagePreviews[idx] || ""} alt="" className="w-30 h-30 rounded-lg object-cover" />
+												<button type="button" onClick={() => setImage(image.filter((_, i) => i !== idx))} className="absolute top-1 right-4 bg-black text-white text-xs rounded px-1">✕</button>
 											</div>
 										))}
 									</div>

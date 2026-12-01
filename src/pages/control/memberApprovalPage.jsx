@@ -29,12 +29,37 @@ export default function MemberApproval() {
 	const [notes, setNotes] = useState("");
 	const [existingImages, setExistingImages] = useState([]);
 	const [image, setImage] = useState([]);
+	const [paymentSlipPreview, setPaymentSlipPreview] = useState("");
+	const [paymentSlipError, setPaymentSlipError] = useState("");
 
 	const navigate = useNavigate();
 
 	const token = localStorage.getItem("token");
 
     const user = JSON.parse(localStorage.getItem("user") || "null");
+
+	useEffect(() => {
+		setPaymentSlipPreview("");
+		setPaymentSlipError("");
+		const applicationId = location.state?.memberId;
+		if (!applicationId || !location.state?.paymentSlip) return undefined;
+		let objectUrl;
+		let cancelled = false;
+		axios.get(`${import.meta.env.VITE_BACKEND_URL}/api/member/${applicationId}/payment-slip`, {
+			headers: { Authorization: `Bearer ${token}` },
+			responseType: "blob",
+		}).then((response) => {
+			if (cancelled) return;
+			objectUrl = URL.createObjectURL(response.data);
+			setPaymentSlipPreview(objectUrl);
+		}).catch(() => {
+			if (!cancelled) setPaymentSlipError("The uploaded payment slip could not be loaded.");
+		});
+		return () => {
+			cancelled = true;
+			if (objectUrl) URL.revokeObjectURL(objectUrl);
+		};
+	}, [location.state?.memberId, location.state?.paymentSlip, token]);
 
     // if (!user) navigate("/control");
     // if (user.memberRole !== 'secretary') navigate("/control");
@@ -47,7 +72,7 @@ export default function MemberApproval() {
 		setTitle(data.title || "");
 		setFirstName(data.firstName || "");
 		setLastName(data.lastName || "");
-		setMemberType("ordinary");
+		setMemberType(data.requestedMemberType || "ordinary");
 		setMemberRole("member");
 		setAddress(Array.isArray(data.address) ? data.address.join(", ") : data.address || "");
 		setNotes(data.notes || "");
@@ -67,8 +92,13 @@ export default function MemberApproval() {
 		setIsUpdating(true);
 
 		// Validate basic fields
-		if (!firstName || !lastName || !mobile || !memberType || !memberRole || !periodInSchoolFrom || !periodInSchoolTo) {
+		if (!firstName || !lastName || !mobile || !memberType || !memberRole) {
 			toast.error("Please fill in all required fields");
+			setIsUpdating(false);
+			return;
+		}
+		if (periodInSchoolFrom && periodInSchoolTo && Number(periodInSchoolFrom) > Number(periodInSchoolTo)) {
+			toast.error("School period end year must be after the start year");
 			setIsUpdating(false);
 			return;
 		}
@@ -192,6 +222,8 @@ export default function MemberApproval() {
 			const guestId = memberId;
 			const newMember = {
 				memberId: memberId || undefined,
+				approvalSource: "pending-application",
+				applicationMemberId: guestId,
 				title,
 				firstName,
 				lastName,
@@ -199,39 +231,43 @@ export default function MemberApproval() {
 				memberRole,
 				address: address ? address.split(",").map(n => n.trim()).filter(Boolean) : undefined,
 				notes: notes || undefined,
-				image: existingImages.length > 0 ? existingImages : undefined,
+				image: [...existingImages, ...uploadedNewImages].length > 0 ? [...existingImages, ...uploadedNewImages] : undefined,
 				mobile,
 				phone: phone || undefined,
-				periodInSchoolFrom,
-				periodInSchoolTo,
+				periodInSchoolFrom: periodInSchoolFrom ? Number(periodInSchoolFrom) : undefined,
+				periodInSchoolTo: periodInSchoolTo ? Number(periodInSchoolTo) : undefined,
 				invitedBy: invitedBy || undefined,
+				invitedByName: location.state?.invitedByName || undefined,
+				invitedByMobile: location.state?.invitedByMobile || undefined,
+				requestedMemberType: location.state?.requestedMemberType || undefined,
+				applicationStatus: location.state?.applicationStatus === "pending" ? "approved" : undefined,
+				membershipFeeAmount: location.state?.membershipFeeAmount || undefined,
+				paymentSlip: location.state?.paymentSlip || undefined,
 				password: mobile
 			};
 
 			if (email?.trim()) newMember.email = email.trim();
 
-			//delete guest record
-			try {
-				await axios.delete(
-					import.meta.env.VITE_BACKEND_URL + `/api/member/${guestId}`,
-					{
-					headers: {
-						Authorization: `Bearer ${user.token}`,
-					},
-					}
-				);
-
-			} catch (error) {
-				console.error("Error deleting member:", error);
-				toast.error(error.response?.data?.message || "Delete failed");
-			}			
-
-			//write new member record
-			await axios.post(`${import.meta.env.VITE_BACKEND_URL}/api/member`, newMember, {
+			// The server promotes the pending application in place, preserving its saved payment slip.
+			const createdMember = await axios.post(`${import.meta.env.VITE_BACKEND_URL}/api/member`, newMember, {
 				headers: { Authorization: `Bearer ${token}` },
 			});
+			if (!createdMember.data.convertedPendingApplication) {
+				try {
+					await axios.delete(
+						`${import.meta.env.VITE_BACKEND_URL}/api/member/${guestId}`,
+						{ headers: { Authorization: `Bearer ${token}` } }
+					);
+				} catch (deleteError) {
+					console.error("Approved member created, but the pending copy could not be removed:", deleteError);
+					toast.error(`Approved as ${createdMember.data.memberId}, but the pending application copy remains in the queue.`);
+				}
+			}
 		
 			toast.success("Member approved successfully");
+			if (createdMember.data.convertedPendingApplication && !createdMember.data.approvalEmailSent) {
+				toast.error("Member approved, but the welcome email could not be sent. Check the member email and mail server settings.");
+			}
 			navigate(-1);
 		} catch (error) {
 			console.error(error);
@@ -275,6 +311,20 @@ export default function MemberApproval() {
 					</button>
 				</div>
 			</div>
+
+			{location.state?.applicationStatus === "pending" && (
+				<div className="mb-4 grid gap-4 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:grid-cols-[1fr_auto]">
+					<div>
+						<p className="text-xs font-bold uppercase tracking-wide text-amber-800">Life membership application · pending review</p>
+						<p className="mt-1 text-sm text-slate-700">Amount submitted: Rs. {Number(location.state.membershipFeeAmount || 1000).toLocaleString("en-LK")}/- · Requested type: Life membership</p>
+						<p className="mt-1 text-sm text-slate-700">Invited by: {location.state.invitedByName || "Not provided"}{location.state.invitedByMobile ? ` · ${location.state.invitedByMobile}` : ""}</p>
+						<p className="mt-1 text-xs text-slate-500">Payment verification is pending. Review the uploaded deposit slip before approving the member.</p>
+					</div>
+					<div className="flex items-center justify-center">
+						{paymentSlipPreview ? <a href={paymentSlipPreview} target="_blank" rel="noreferrer" className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm font-semibold text-amber-900">Open payment slip</a> : <span className="text-xs text-amber-800">{!location.state.paymentSlip ? "No payment slip was attached." : paymentSlipError || "Loading payment slip…"}</span>}
+					</div>
+				</div>
+			)}
 
 			{/* Form Container */}
 			<div className="bg-white w-full p-4 sm:p-8 shadow rounded-xl border border-gray-200">
@@ -412,7 +462,7 @@ export default function MemberApproval() {
 									min="1900"
 									max={new Date().getFullYear()}
 									value={periodInSchoolFrom}
-									onChange={(e) => setPeriodInSchoolFrom(Number(e.target.value))}
+									onChange={(e) => setPeriodInSchoolFrom(e.target.value ? Number(e.target.value) : "")}
 									className="w-full p-2 text-sm border border-gray-300 rounded-lg"
 								/>
 							</div>		
@@ -425,7 +475,7 @@ export default function MemberApproval() {
 									min="1900"
 									max={new Date().getFullYear()}
 									value={periodInSchoolTo}
-									onChange={(e) => setPeriodInSchoolTo(Number(e.target.value))}
+									onChange={(e) => setPeriodInSchoolTo(e.target.value ? Number(e.target.value) : "")}
 									className="w-full p-2 text-sm border border-gray-300 rounded-lg"
 								/>
 
