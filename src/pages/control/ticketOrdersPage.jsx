@@ -32,6 +32,7 @@ export default function TicketOrdersPage() {
     (total, order) => total + Number(order.paidAmount || 0),
     0
   );
+  const totalTickets = orders.reduce((total, order) => total + Number(order.ticketQuantity || 1), 0);
 
   const loadOrders = useCallback(async () => {
     setLoading(true);
@@ -362,6 +363,10 @@ export default function TicketOrdersPage() {
                     Name
                   </th>
 
+                  <th style={{ width: "10%", textAlign: "center" }}>
+                    Tickets
+                  </th>
+
                   <th style={{ width: "17%" }}>
                     Mobile
                   </th>
@@ -386,6 +391,10 @@ export default function TicketOrdersPage() {
                       {order.firstName} {order.lastName}
                     </td>
 
+                    <td style={{ textAlign: "center" }}>
+                      {order.ticketQuantity || 1}
+                    </td>
+
                     <td>
                       {order.mobileNumber || "—"}
                     </td>
@@ -408,7 +417,7 @@ export default function TicketOrdersPage() {
                     colSpan={4}
                     style={{ textAlign: "right" }}
                   >
-                    TOTAL AMOUNT
+                    {totalTickets} TICKETS · TOTAL AMOUNT
                   </td>
 
                   <td style={{ textAlign: "right" }}>
@@ -470,6 +479,11 @@ export default function TicketOrdersPage() {
                   <Detail
                     label="Email address"
                     value={order.emailAddress}
+                  />
+
+                  <Detail
+                    label="Number of tickets"
+                    value={order.ticketQuantity || 1}
                   />
 
                   <Detail

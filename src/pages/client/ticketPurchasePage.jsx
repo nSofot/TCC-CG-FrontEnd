@@ -15,10 +15,10 @@ const fields = [
   { name: "lastName", label: "Last name", autoComplete: "family-name" },
   { name: "mobileNumber", label: "Mobile number", type: "tel", autoComplete: "tel" },
   { name: "emailAddress", label: "Email address", type: "email", autoComplete: "email" },
-  { name: "paidAmount", label: "Amount paid (LKR)", type: "number", min: "0.01", step: "0.01" },
 ];
 
 const TICKET_CAPACITY = 75;
+const TICKET_PRICE = 7500;
 
 export default function TicketPurchasePage() {
   const [form, setForm] = useState(initialForm);
@@ -28,6 +28,7 @@ export default function TicketPurchasePage() {
   const [error, setError] = useState("");
   const [ticketsSold, setTicketsSold] = useState(0);
   const [availabilityLoaded, setAvailabilityLoaded] = useState(false);
+  const [ticketQuantity, setTicketQuantity] = useState(1);
 
   async function loadAvailability() {
     try {
@@ -48,6 +49,8 @@ export default function TicketPurchasePage() {
   const ticketsRemaining = Math.max(0, TICKET_CAPACITY - ticketsSold);
   const soldPercentage = Math.round((ticketsSold / TICKET_CAPACITY) * 100);
   const ticketsSoldOut = availabilityLoaded && ticketsSold >= TICKET_CAPACITY;
+  const maxOrderQuantity = Math.max(1, Math.min(10, ticketsRemaining));
+  const totalAmount = ticketQuantity * TICKET_PRICE;
 
   const update = (event) => setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
 
@@ -56,10 +59,13 @@ export default function TicketPurchasePage() {
     setError("");
     setMessage("");
     if (ticketsSoldOut) return setError("All tickets have been sold. Ticket purchases are closed.");
+    if (ticketQuantity < 1 || ticketQuantity > ticketsRemaining) return setError("Please choose a ticket quantity within the remaining availability.");
     if (!slip) return setError("Please attach your payment slip.");
 
     const data = new FormData(); 
-    Object.entries(form).forEach(([key, value]) => data.append(key, value));
+    Object.entries(form).filter(([key]) => key !== "paidAmount").forEach(([key, value]) => data.append(key, value));
+    data.append("ticketQuantity", String(ticketQuantity));
+    data.append("paidAmount", totalAmount.toFixed(2));
     data.append("paymentSlip", slip);
 
     try {
@@ -68,6 +74,7 @@ export default function TicketPurchasePage() {
       const emailNote = response.data.confirmationEmailSent ? " A confirmation email was sent." : "";
       setMessage(`${response.data.message} Your reference number is ${response.data.referenceNumber}. Please keep it for follow-up.${emailNote}`);
       setForm(initialForm);
+      setTicketQuantity(1);
       setSlip(null);
       event.target.reset();
       loadAvailability();
@@ -98,7 +105,7 @@ export default function TicketPurchasePage() {
           </div>
           <p className="mt-2 text-xs text-indigo-100">{ticketsSoldOut ? "Sold out" : `${ticketsSold} of ${TICKET_CAPACITY} tickets sold${!availabilityLoaded ? " · Updating…" : ""}`}</p>
         </div>
-        <p className="mt-3 max-w-xl text-indigo-100">Complete your payment first, then send your ticket request with the payment slip. The committee will review it and email your e-ticket. If you have any questions, feel free to contact Bharatha - 0773248542</p>
+        <p className="mt-3 max-w-xl text-indigo-100">Tickets are LKR {TICKET_PRICE.toLocaleString()} each. Choose how many you need; the total updates automatically. Complete your payment, then submit the request and payment slip. The committee will review it and email your e-ticket. Questions? Contact Bharatha - 0773248542</p>
       </div>
 
       <div className="border-b border-slate-200 bg-indigo-50/60 px-6 py-7 sm:px-10">
@@ -108,7 +115,7 @@ export default function TicketPurchasePage() {
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-700 text-sm font-bold text-white">1</span>
             <div className="min-w-0">
               <h3 className="font-semibold text-slate-900">Make your payment</h3>
-              <p className="mt-1 text-sm text-slate-600">Transfer or deposit the ticket amount to this account. Use your first and last name as the payment reference so we can identify your payment.</p>
+              <p className="mt-1 text-sm text-slate-600">Transfer or deposit the total shown below. Use your first and last name as the payment reference so we can identify your payment.</p>
                 <dl className="mt-3 grid gap-y-2 rounded-xl border border-indigo-100 bg-white p-4 text-sm">
                   <div>
                     <dt className="inline font-medium text-slate-700">Account name: </dt>
@@ -138,7 +145,7 @@ export default function TicketPurchasePage() {
           </li>
           <li className="flex gap-4">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-700 text-sm font-bold text-white">3</span>
-            <div><h3 className="font-semibold text-slate-900">Complete and submit the request form</h3><p className="mt-1 text-sm text-slate-600">Enter your details, provide the amount paid, and upload the saved payment slip below.</p></div>
+            <div><h3 className="font-semibold text-slate-900">Complete and submit the request form</h3><p className="mt-1 text-sm text-slate-600">Enter your details, choose the number of tickets, and upload the saved payment slip below.</p></div>
           </li>
           <li className="flex gap-4">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-700 text-sm font-bold text-white">4</span>
@@ -154,6 +161,19 @@ export default function TicketPurchasePage() {
           <input id="eventName" name="eventName" value={form.eventName} readOnly required maxLength={120} placeholder="Which event are you attending?" className={`${inputClass} cursor-not-allowed bg-slate-50 text-slate-600`} />
         </div>
 
+        <div className="rounded-2xl border border-indigo-100 bg-indigo-50/70 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div><h2 className="font-semibold text-slate-900">Number of tickets</h2><p className="mt-1 text-sm text-slate-600">LKR {TICKET_PRICE.toLocaleString()} per ticket</p></div>
+            <div className="flex items-center gap-3 rounded-xl bg-white p-1.5 shadow-sm ring-1 ring-slate-200">
+              <button type="button" aria-label="Remove one ticket" onClick={() => setTicketQuantity((quantity) => Math.max(1, quantity - 1))} disabled={ticketQuantity <= 1} className="flex h-10 w-10 items-center justify-center rounded-lg text-xl font-bold text-indigo-700 transition hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-40">−</button>
+              <output aria-live="polite" className="min-w-8 text-center text-lg font-bold text-slate-900">{ticketQuantity}</output>
+              <button type="button" aria-label="Add one ticket" onClick={() => setTicketQuantity((quantity) => Math.min(maxOrderQuantity, quantity + 1))} disabled={ticketQuantity >= maxOrderQuantity || ticketsSoldOut} className="flex h-10 w-10 items-center justify-center rounded-lg text-xl font-bold text-indigo-700 transition hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-40">+</button>
+            </div>
+          </div>
+          <div className="mt-4 flex items-center justify-between border-t border-indigo-100 pt-4"><span className="font-medium text-slate-600">Total to pay</span><strong className="text-2xl text-indigo-900">LKR {totalAmount.toLocaleString("en-LK", { minimumFractionDigits: 2 })}</strong></div>
+          {ticketsRemaining > 0 && <p className="mt-2 text-xs text-slate-500">Up to {maxOrderQuantity} {maxOrderQuantity === 1 ? "ticket" : "tickets"} can be selected per request.</p>}
+        </div>
+
         <div className="grid gap-5 sm:grid-cols-2">
           {fields.map(({ name, label, ...attributes }) => (
             <div key={name}>
@@ -164,16 +184,21 @@ export default function TicketPurchasePage() {
         </div>
 
         <div>
+          <label htmlFor="paidAmount" className="font-semibold text-slate-800">Amount paid (LKR)</label>
+          <input id="paidAmount" name="paidAmount" value={totalAmount.toFixed(2)} readOnly required className={`${inputClass} cursor-not-allowed bg-slate-50 text-slate-600`} />
+        </div>
+
+        <div>
           <label htmlFor="paymentSlip" className="font-semibold text-slate-800">Payment slip</label>
           <input id="paymentSlip" name="paymentSlip" type="file" required accept="image/jpeg,image/png,image/webp" onChange={(e) => setSlip(e.target.files?.[0] || null)} className={`${inputClass} file:mr-4 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-4 file:py-2 file:font-semibold file:text-indigo-700`} />
           <p className="mt-2 text-sm text-slate-500">JPG, PNG, or WebP image · Up to 5 MB</p>
         </div>
 
-        <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Your order will remain pending until the payment slip is reviewed. Please ensure the paid amount matches the ticket payment.</p>
+        <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Your request is for {ticketQuantity} {ticketQuantity === 1 ? "ticket" : "tickets"} (LKR {totalAmount.toLocaleString("en-LK", { minimumFractionDigits: 2 })} total) and will remain pending until the payment slip is reviewed.</p>
         {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm font-medium text-red-700">{error}</p>}
         {message && <p role="status" className="rounded-xl bg-green-50 p-4 text-sm font-medium text-green-800">{message}</p>}
-        <button type="submit" disabled={submitting || ticketsSoldOut} className="w-full rounded-xl bg-indigo-700 px-5 py-4 font-bold text-white transition hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-60">
-          {ticketsSoldOut ? "Tickets sold out" : submitting ? "Submitting…" : "Submit ticket request"}
+        <button type="submit" disabled={submitting || !availabilityLoaded || ticketsSoldOut} className="w-full rounded-xl bg-indigo-700 px-5 py-4 font-bold text-white transition hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-60">
+          {ticketsSoldOut ? "Tickets sold out" : !availabilityLoaded ? "Checking availability…" : submitting ? "Submitting…" : "Submit ticket request"}
         </button>
       </form>
     </section>
