@@ -152,7 +152,7 @@ export default function RegisterPage() {
           <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full border-[36px] border-white/10" />
           <div className="pointer-events-none absolute -bottom-24 -left-20 h-64 w-64 rounded-full bg-violet-400/20 blur-2xl" />
           <div className="relative">
-            <p className="text-xs font-bold uppercase tracking-[0.24em] text-indigo-200">Tholangamuwa Central College</p>
+            <p className="text-xs font-bold uppercase tracking-[0.24em] text-indigo-200">Tholangamuwa Central College · Colombo Group</p>
             <h1 className="mt-8 text-3xl font-bold leading-tight sm:text-4xl">Stay connected to your school community.</h1>
             <p className="mt-4 max-w-sm text-sm leading-6 text-indigo-100">Join the Colombo Group and reconnect with fellow past students.</p>
           </div>
