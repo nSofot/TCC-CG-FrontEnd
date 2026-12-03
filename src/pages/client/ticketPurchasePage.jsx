@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
+import { useNavigate } from "react-router-dom";
 
 const initialForm = {
   eventName: "Colombo Night 2027",
@@ -29,6 +30,7 @@ export default function TicketPurchasePage() {
   const [ticketsSold, setTicketsSold] = useState(0);
   const [availabilityLoaded, setAvailabilityLoaded] = useState(false);
   const [ticketQuantity, setTicketQuantity] = useState(1);
+  const navigate = useNavigate();
 
   async function loadAvailability() {
     try {
@@ -62,7 +64,7 @@ export default function TicketPurchasePage() {
     if (ticketQuantity < 1 || ticketQuantity > ticketsRemaining) return setError("Please choose a ticket quantity within the remaining availability.");
     if (!slip) return setError("Please attach your payment slip.");
 
-    const data = new FormData(); 
+    const data = new FormData();
     Object.entries(form).filter(([key]) => key !== "paidAmount").forEach(([key, value]) => data.append(key, value));
     data.append("ticketQuantity", String(ticketQuantity));
     data.append("paidAmount", totalAmount.toFixed(2));
@@ -116,27 +118,27 @@ export default function TicketPurchasePage() {
             <div className="min-w-0">
               <h3 className="font-semibold text-slate-900">Make your payment</h3>
               <p className="mt-1 text-sm text-slate-600">Transfer or deposit the total shown below. Use your first and last name as the payment reference so we can identify your payment.</p>
-                <dl className="mt-3 grid gap-y-2 rounded-xl border border-indigo-100 bg-white p-4 text-sm">
-                  <div>
-                    <dt className="inline font-medium text-slate-700">Account name: </dt>
-                    <dd className="inline text-slate-600">Tholangamuwa Central PS Colombo Group</dd>
-                  </div>
+              <dl className="mt-3 grid gap-y-2 rounded-xl border border-indigo-100 bg-white p-4 text-sm">
+                <div>
+                  <dt className="inline font-medium text-slate-700">Account name: </dt>
+                  <dd className="inline text-slate-600">Tholangamuwa Central PS Colombo Group</dd>
+                </div>
 
-                  <div>
-                    <dt className="inline font-medium text-slate-700">Account number: </dt>
-                    <dd className="inline text-slate-600">174-100110013005</dd>
-                  </div>
+                <div>
+                  <dt className="inline font-medium text-slate-700">Account number: </dt>
+                  <dd className="inline text-slate-600">174-100110013005</dd>
+                </div>
 
-                  <div>
-                    <dt className="inline font-medium text-slate-700">Bank: </dt>
-                    <dd className="inline text-slate-600">People's Bank</dd>
-                  </div>
+                <div>
+                  <dt className="inline font-medium text-slate-700">Bank: </dt>
+                  <dd className="inline text-slate-600">People's Bank</dd>
+                </div>
 
-                  <div>
-                    <dt className="inline font-medium text-slate-700">Branch: </dt>
-                    <dd className="inline text-slate-600">Nugegoda</dd>
-                  </div>
-                </dl>
+                <div>
+                  <dt className="inline font-medium text-slate-700">Branch: </dt>
+                  <dd className="inline text-slate-600">Nugegoda</dd>
+                </div>
+              </dl>
             </div>
           </li>
           <li className="flex gap-4">
@@ -156,7 +158,7 @@ export default function TicketPurchasePage() {
 
       <form onSubmit={submit} className="space-y-6 p-6 sm:p-10">
         {ticketsSoldOut && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-900">All tickets have been sold. Ticket purchases are closed.</p>}
-        <div>
+        {/* <div>
           <label htmlFor="eventName" className="font-semibold text-slate-800">Event name</label>
           <input id="eventName" name="eventName" value={form.eventName} readOnly required maxLength={120} placeholder="Which event are you attending?" className={`${inputClass} cursor-not-allowed bg-slate-50 text-slate-600`} />
         </div>
@@ -172,7 +174,146 @@ export default function TicketPurchasePage() {
           </div>
           <div className="mt-4 flex items-center justify-between border-t border-indigo-100 pt-4"><span className="font-medium text-slate-600">Total to pay</span><strong className="text-2xl text-indigo-900">LKR {totalAmount.toLocaleString("en-LK", { minimumFractionDigits: 2 })}</strong></div>
           {ticketsRemaining > 0 && <p className="mt-2 text-xs text-slate-500">Up to {maxOrderQuantity} {maxOrderQuantity === 1 ? "ticket" : "tickets"} can be selected per request.</p>}
+        </div> */}
+
+
+        {/* Event Ticket Selection */}
+        <div className="overflow-hidden rounded-2xl border border-indigo-200 bg-white shadow-sm">
+
+          {/* Ticket Header */}
+          <div className="relative overflow-hidden bg-gradient-to-r from-indigo-950 via-indigo-800 to-blue-700 p-5 text-white sm:p-6">
+            <div className="absolute -right-8 -top-12 h-40 w-40 rounded-full border-[20px] border-white/10" />
+            <div className="relative">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-indigo-200">
+                <span className="h-2 w-2 rounded-full bg-amber-300" />
+                Event Admission
+              </div>
+
+              <h2 className="mt-3 text-2xl font-extrabold sm:text-3xl">
+                {form.eventName}
+              </h2>
+
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-indigo-100">
+                <span className="flex items-center gap-2">
+                  <span>📅</span> Saturday, 30 January 2027
+                </span>
+                <span className="flex items-center gap-2">
+                  <span>📍</span> One Ocean Fine Dining, Port City Colombo
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Ticket Details */}
+          <div className="p-5 sm:p-6">
+
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-indigo-600">
+                  Ticket Type
+                </p>
+                <h3 className="mt-1 text-lg font-bold text-slate-900">
+                  Standard Admission
+                </h3>
+                <p className="mt-1 text-sm text-slate-500">
+                  Dinner & Get-Together
+                </p>
+              </div>
+
+              <div className="text-right">
+                <p className="text-xs font-medium text-slate-500">Price per ticket</p>
+                <p className="mt-1 text-xl font-extrabold text-slate-900">
+                  LKR {TICKET_PRICE.toLocaleString("en-LK")}
+                </p>
+              </div>
+            </div>
+
+            <div className="my-5 border-t border-dashed border-slate-300" />
+
+            {/* Quantity Selector */}
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h3 className="font-bold text-slate-900">Select quantity</h3>
+                <p className="mt-1 text-sm text-slate-500">
+                  How many tickets do you need?
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-1.5">
+                <button
+                  type="button"
+                  aria-label="Remove one ticket"
+                  onClick={() =>
+                    setTicketQuantity((quantity) => Math.max(1, quantity - 1))
+                  }
+                  disabled={ticketQuantity <= 1}
+                  className="flex h-10 w-10 items-center justify-center rounded-lg bg-white text-xl font-bold text-indigo-700 shadow-sm transition hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  −
+                </button>
+
+                <output
+                  aria-live="polite"
+                  className="min-w-8 text-center text-lg font-bold text-slate-900"
+                >
+                  {ticketQuantity}
+                </output>
+
+                <button
+                  type="button"
+                  aria-label="Add one ticket"
+                  onClick={() =>
+                    setTicketQuantity((quantity) =>
+                      Math.min(maxOrderQuantity, quantity + 1)
+                    )
+                  }
+                  disabled={ticketQuantity >= maxOrderQuantity || ticketsSoldOut}
+                  className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-700 text-xl font-bold text-white shadow-sm transition hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+
+            {ticketsRemaining > 0 && (
+              <p className="mt-3 text-xs text-slate-500">
+                Maximum {maxOrderQuantity} {maxOrderQuantity === 1 ? "ticket" : "tickets"} per order.
+                {" "}{ticketsRemaining} currently available.
+              </p>
+            )}
+
+            {/* Order Summary */}
+            <div className="mt-5 rounded-xl bg-indigo-50 p-4 sm:p-5">
+              <div className="flex items-center justify-between text-sm text-slate-600">
+                <span>
+                  Ticket price × {ticketQuantity}
+                </span>
+                <span className="font-semibold text-slate-800">
+                  LKR {totalAmount.toLocaleString("en-LK", { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+
+              <div className="mt-3 flex items-center justify-between border-t border-indigo-200 pt-3">
+                <span className="font-bold text-slate-900">
+                  Total Amount
+                </span>
+                <strong className="text-2xl font-extrabold text-indigo-900">
+                  LKR {totalAmount.toLocaleString("en-LK", { minimumFractionDigits: 2 })}
+                </strong>
+              </div>
+            </div>
+
+            <p className="mt-4 flex items-start gap-2 text-xs leading-relaxed text-slate-500">
+              <span>ℹ️</span>
+              <span>
+                Your ticket request will be confirmed after the organising
+                committee verifies your payment.
+              </span>
+            </p>
+          </div>
         </div>
+
+
 
         <div className="grid gap-5 sm:grid-cols-2">
           {fields.map(({ name, label, ...attributes }) => (
@@ -197,9 +338,13 @@ export default function TicketPurchasePage() {
         <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Your request is for {ticketQuantity} {ticketQuantity === 1 ? "ticket" : "tickets"} (LKR {totalAmount.toLocaleString("en-LK", { minimumFractionDigits: 2 })} total) and will remain pending until the payment slip is reviewed.</p>
         {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm font-medium text-red-700">{error}</p>}
         {message && <p role="status" className="rounded-xl bg-green-50 p-4 text-sm font-medium text-green-800">{message}</p>}
+
         <button type="submit" disabled={submitting || !availabilityLoaded || ticketsSoldOut} className="w-full rounded-xl bg-indigo-700 px-5 py-4 font-bold text-white transition hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-60">
           {ticketsSoldOut ? "Tickets sold out" : !availabilityLoaded ? "Checking availability…" : submitting ? "Submitting…" : "Submit ticket request"}
         </button>
+        <div className="grid gap-3 border-t border-slate-100 pt-6 sm:grid-cols-3">
+          <button type="button" onClick={() => navigate("/")} className="text-sm font-semibold text-slate-500 hover:text-indigo-700 sm:col-span-3">Back to home</button>
+        </div>
       </form>
     </section>
   );
