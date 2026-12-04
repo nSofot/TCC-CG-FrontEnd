@@ -198,7 +198,7 @@ export default function TicketPurchasePage() {
                   <span>📅</span> Saturday, 30 January 2027
                 </span>
                 <span className="flex items-center gap-2">
-                  <span>📍</span> One Ocean Fine Dining, Port City Colombo
+                  <span>📍</span> Hello Beirut, Port City Colombo
                 </span>
               </div>
             </div>
