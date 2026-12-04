@@ -87,7 +87,14 @@ export default function TicketOrdersPage() {
       );
 
       toast.success(response.data.message);
-      await loadOrders();
+      const updatedOrder = response.data.order;
+      setOrders((currentOrders) => {
+        const remainingOrders = currentOrders.filter((order) => order._id !== orderId);
+        if (filter === "all" || filter === status) {
+          return [updatedOrder, ...remainingOrders];
+        }
+        return remainingOrders;
+      });
     } catch (error) {
       toast.error(
         error.response?.data?.message ||
@@ -116,10 +123,14 @@ export default function TicketOrdersPage() {
         throw new Error("The payment slip file is empty.");
       }
       const url = URL.createObjectURL(response.data);
+      const fileFallbackType = order.paymentSlip?.toLowerCase().endsWith(".pdf")
+        ? "application/pdf"
+        : "image/*";
+      const responseType = response.data.type;
 
       setSlip({
         url,
-        type: response.data.type || (order.paymentSlip?.toLowerCase().endsWith(".pdf") ? "application/pdf" : "image/*"),
+        type: !responseType || responseType === "application/octet-stream" ? fileFallbackType : responseType,
         name: `${order.firstName} ${order.lastName}`,
       });
     } catch (error) {
