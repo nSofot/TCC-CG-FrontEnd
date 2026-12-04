@@ -331,8 +331,8 @@ export default function TicketPurchasePage() {
 
         <div>
           <label htmlFor="paymentSlip" className="font-semibold text-slate-800">Payment slip</label>
-          <input id="paymentSlip" name="paymentSlip" type="file" required accept="image/jpeg,image/png,image/webp" onChange={(e) => setSlip(e.target.files?.[0] || null)} className={`${inputClass} file:mr-4 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-4 file:py-2 file:font-semibold file:text-indigo-700`} />
-          <p className="mt-2 text-sm text-slate-500">JPG, PNG, or WebP image · Up to 5 MB</p>
+          <input id="paymentSlip" name="paymentSlip" type="file" required accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setSlip(e.target.files?.[0] || null)} className={`${inputClass} file:mr-4 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-4 file:py-2 file:font-semibold file:text-indigo-700`} />
+          <p className="mt-2 text-sm text-slate-500">JPG, PNG, WebP, or PDF · Up to 5 MB{slip ? ` · Selected: ${slip.name}` : ""}</p>
         </div>
 
         <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Your request is for {ticketQuantity} {ticketQuantity === 1 ? "ticket" : "tickets"} (LKR {totalAmount.toLocaleString("en-LK", { minimumFractionDigits: 2 })} total) and will remain pending until the payment slip is reviewed.</p>
