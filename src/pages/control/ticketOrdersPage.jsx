@@ -112,15 +112,26 @@ export default function TicketOrdersPage() {
         }
       );
 
+      if (!response.data || response.data.size === 0) {
+        throw new Error("The payment slip file is empty.");
+      }
       const url = URL.createObjectURL(response.data);
 
       setSlip({
         url,
-        type: response.data.type,
+        type: response.data.type || (order.paymentSlip?.toLowerCase().endsWith(".pdf") ? "application/pdf" : "image/*"),
         name: `${order.firstName} ${order.lastName}`,
       });
-    } catch {
-      toast.error("Could not open the payment slip.");
+    } catch (error) {
+      let message = error.response?.data?.message;
+      if (!message && error.response?.data instanceof Blob) {
+        try {
+          message = JSON.parse(await error.response.data.text()).message;
+        } catch {
+          // Keep the readable fallback for non-JSON proxy or server errors.
+        }
+      }
+      toast.error(message || error.message || "Could not open the payment slip.");
     }
   }
 
