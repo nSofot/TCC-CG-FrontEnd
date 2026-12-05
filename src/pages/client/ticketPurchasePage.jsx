@@ -306,7 +306,15 @@ export default function TicketPurchasePage() {
             <p className="mt-4 flex items-start gap-2 text-xs leading-relaxed text-slate-500">
               <span>ℹ️</span>
               <span>
-                Your ticket request will be confirmed after the organising
+                <strong>Included:</strong> Welcome Drink, Non-Alcoholic Beverages,
+                Bites & Mixers, Dinner, DJ & Belly Dance.
+                <br />
+                <strong>Liquor:</strong> BYOB (Bring Your Own Bottle).
+              </span>
+
+              <span>ℹ️</span>
+              <span>
+                Your ticket request will be confirmed once the organising
                 committee verifies your payment.
               </span>
             </p>
