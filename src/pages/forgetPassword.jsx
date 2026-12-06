@@ -18,7 +18,9 @@ export default function ForgetPasswordPage() {
 
   // ================= SEND OTP =================
   async function sendOtp() {
-    if (!email || !mobile) {
+    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedMobile = mobile.trim();
+    if (!normalizedEmail || !normalizedMobile) {
       toast.error("Email and Mobile are required");
       return;
     }
@@ -26,13 +28,21 @@ export default function ForgetPasswordPage() {
     try {
       await axios.post(
         `${import.meta.env.VITE_BACKEND_URL}/api/user/send-OTP`,
-        { email, mobile }
+        { email: normalizedEmail, mobile: normalizedMobile },
+        { timeout: 30000 }
       );
 
+      setEmail(normalizedEmail);
+      setMobile(normalizedMobile);
       setOtpSent(true);
       toast.success("OTP sent to your email. Please check your inbox.");
     } catch (err) {
-      toast.error(err?.response?.data?.message || "Failed to send OTP");
+      toast.error(
+        err?.response?.data?.message ||
+        (err.code === "ECONNABORTED"
+          ? "The email service is taking too long. Please try again."
+          : "Failed to send OTP. Please try again.")
+      );
     }
   }
 
